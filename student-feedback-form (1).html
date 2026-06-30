@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Feedback</title>
+<style>
+  :root{
+    --ink:#1f2421;
+    --paper:#f6f3ec;
+    --rule:#d8d2c2;
+    --moss:#3c5a48;
+    --moss-dark:#2a4233;
+    --clay:#b5562e;
+    --muted:#74716a;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Iowan Old Style','Palatino Linotype',Georgia,serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:32px 16px;
+  }
+  .card{
+    width:100%;
+    max-width:560px;
+    background:#fffdf8;
+    border:1px solid var(--rule);
+    border-radius:2px;
+    padding:48px 40px;
+    position:relative;
+  }
+  .eyebrow{
+    font-family:'Courier New',monospace;
+    font-size:11px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--clay);
+    margin:0 0 10px;
+  }
+  h1{
+    font-size:32px;
+    line-height:1.15;
+    margin:0 0 8px;
+    font-weight:600;
+  }
+  .sub{
+    color:var(--muted);
+    font-size:15px;
+    margin:0 0 32px;
+    line-height:1.5;
+  }
+  label{
+    display:block;
+    font-size:13px;
+    letter-spacing:.04em;
+    color:var(--moss-dark);
+    margin-bottom:6px;
+    font-weight:600;
+  }
+  .field{margin-bottom:22px;}
+  input, textarea{
+    width:100%;
+    font-family:inherit;
+    font-size:16px;
+    color:var(--ink);
+    background:transparent;
+    border:none;
+    border-bottom:1px solid var(--rule);
+    padding:8px 2px;
+    outline:none;
+    transition:border-color .2s ease;
+  }
+  input:focus, textarea:focus{
+    border-bottom-color:var(--moss);
+  }
+  textarea{
+    resize:vertical;
+    min-height:96px;
+    line-height:1.5;
+  }
+  button{
+    margin-top:8px;
+    width:100%;
+    background:var(--moss);
+    color:#fdfcf8;
+    border:none;
+    border-radius:2px;
+    padding:14px 18px;
+    font-family:inherit;
+    font-size:16px;
+    letter-spacing:.02em;
+    cursor:pointer;
+    transition:background .2s ease, transform .1s ease;
+  }
+  button:hover{background:var(--moss-dark);}
+  button:active{transform:translateY(1px);}
+  button:disabled{
+    background:var(--rule);
+    color:var(--muted);
+    cursor:not-allowed;
+  }
+  .status{
+    margin-top:18px;
+    font-size:14px;
+    line-height:1.5;
+    padding:12px 14px;
+    border-radius:2px;
+    display:none;
+  }
+  .status.show{display:block;}
+  .status.ok{
+    background:#eaf1ec;
+    color:var(--moss-dark);
+    border:1px solid #cfe0d4;
+  }
+  .status.err{
+    background:#f8ece6;
+    color:var(--clay);
+    border:1px solid #ecd2c4;
+  }
+  .mark{
+    position:absolute;
+    top:40px;
+    right:40px;
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    background:var(--clay);
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="mark" aria-hidden="true"></div>
+  <p class="eyebrow">End of session</p>
+  <h1>Tell us how it went</h1>
+  <p class="sub">A few honest lines help shape the next session. It takes under a minute.</p>
+
+  <form id="feedbackForm">
+    <div class="field">
+      <label for="name">Name</label>
+      <input type="text" id="name" name="name" placeholder="Your full name" required>
+    </div>
+    <div class="field">
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" placeholder="you@example.com" required>
+    </div>
+    <div class="field">
+      <label for="feedback">Feedback</label>
+      <textarea id="feedback" name="feedback" placeholder="What worked, what didn't, what to change..." required></textarea>
+    </div>
+    <button type="submit" id="submitBtn">Send feedback</button>
+    <div class="status" id="status"></div>
+  </form>
+</div>
+
+<script>
+  // Replace this if your Function URL ever changes
+  const ENDPOINT = "https://dul7hxsk72dey7ghyzghdbmd6a0kkyuu.lambda-url.ap-south-1.on.aws/";
+
+  const form = document.getElementById('feedbackForm');
+  const btn = document.getElementById('submitBtn');
+  const status = document.getElementById('status');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const payload = {
+      name: document.getElementById('name').value.trim(),
+      email: document.getElementById('email').value.trim(),
+      feedback: document.getElementById('feedback').value.trim()
+    };
+
+    btn.disabled = true;
+    btn.textContent = "Sending...";
+    status.className = "status";
+    status.textContent = "";
+
+    try {
+      const res = await fetch(ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        status.textContent = (data && data.message) ? data.message : "Feedback submitted successfully.";
+        status.className = "status show ok";
+        form.reset();
+      } else {
+        status.textContent = "Something went wrong on the server. Please try again.";
+        status.className = "status show err";
+      }
+    } catch (err) {
+      status.textContent = "Could not reach the server. Check your connection and try again.";
+      status.className = "status show err";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Send feedback";
+    }
+  });
+</script>
+
+</body>
+</html>
